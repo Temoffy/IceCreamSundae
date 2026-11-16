@@ -4,6 +4,7 @@ CLI entry point for packtool.
 
 import argparse
 import sys
+import os
 import logging
 from pathlib import Path
 from typing import Dict, Any, Optional
@@ -198,10 +199,11 @@ def run_build(args, state_mgr):
     
     # Create resolver
     from source.resolver import ModResolver, ResolutionResult, ReportFormatter
-    resolver = ModResolver(mods, parent_project_id, manifest_settings)
+    modrinth_token = os.environ.get('MODRINTH_TOKEN')
+    resolver = ModResolver(mods, parent_project_id, manifest_settings, modrinth_token=modrinth_token)
     
     # Get parent versions (for real builds, this would query Modrinth)
-    parent_versions = []
+    parent_versions = None  # Let resolver fetch from Modrinth if token available
     
     # Build for each active version
     all_results = []
@@ -355,59 +357,22 @@ def run_report(args, state_mgr):
         return 1
     
     # Create resolver
-    from source.resolver import ModResolver
-    resolver = ModResolver(mods, parent_project_id, manifest_settings)
+    from source.resolver import ModResolver, ReportFormatter
+    modrinth_token = os.environ.get('MODRINTH_TOKEN')
+    resolver = ModResolver(mods, parent_project_id, manifest_settings, modrinth_token=modrinth_token)
     
     # Generate report for each active version
     results = []
     for mc_version in active_versions:
         print(f"\nResolving mods for {mc_version}...")
-        # In Phase 3, this would query Modrinth for actual builds
-        # For now, we'll show a placeholder
-        # TODO: Query Modrinth API for actual builds
-        print(f"  Querying Modrinth for builds...")
-        print(f"  (Phase 3: Report mode - no actual builds available yet)")
         
-        # Create a mock result for demonstration
-        # Phase 3: Show all wanted mods as missing (no actual Modrinth query yet)
-        from source.resolver import ResolutionResult, ReportFormatter
-        
-        # Get mod IDs that should be resolved (exclude: true mods are already filtered)
-        mod_ids = []
-        mod_names = {}
-        for mod in mods:
-            mod_id = mod.get("id", "")
-            if mod_id and mod_id != "capes":  # capes is excluded
-                mod_ids.append(mod_id)
-                mod_names[mod_id] = mod.get("name", mod_id)
-        
-        result = ResolutionResult(
-            minecraft_version=mc_version,
-            edition="full",
-            mods=[],
-            missing_mods=mod_ids,
-            fallbacks_used=[],
-            companions_added=[],
-            dependencies_added=[],
-            completeness=0.0,
-            completeness_details={
-                "total_wanted": len(mod_ids),
-                "resolved": 0,
-                "missing": len(mod_ids),
-                "fallbacks_used": 0,
-                "companions_added": 0,
-                "dependencies_added": 0,
-                "completeness": "0%",
-                "threshold": manifest_settings.get("completeness", {}).get("alpha_at", 50),
-            },
-            resolved_at=datetime.now().isoformat()
-        )
+        # Resolve mods (will query Modrinth if token available)
+        result = resolver.resolve(mc_version, "full")
         results.append(result)
         
         # Show which mods are missing
-        print(f"  Missing builds for: {', '.join(mod_ids)}")
-        print(f"  Total wanted: {len(mod_ids)}")
-        print(f"  Completeness: 0% (no builds found)")
+        print(f"  Wanted: {len(result.mods)} resolved, {len(result.missing_mods)} missing")
+        print(f"  Completeness: {result.completeness:.0f}%")
     
     # Print summary
     print("\n" + ReportFormatter.format_summary(results))

@@ -10,6 +10,7 @@ from typing import List, Dict, Optional, Any
 from pathlib import Path
 
 from source.resolver import ModResolution
+from source.models import ModrinthVersion
 
 
 class PackBuilder:
@@ -25,7 +26,8 @@ class PackBuilder:
         self,
         mods: List[ModResolution],
         minecraft_version: str,
-        edition: str
+        edition: str,
+        parent_mods: Optional[List[Dict[str, Any]]] = None
     ) -> Optional[tuple[str, str]]:
         """
         Build a .mrpack file.
@@ -34,6 +36,7 @@ class PackBuilder:
             mods: List of mod resolution results from the resolver
             minecraft_version: The Minecraft version (e.g., "26.2")
             edition: "full" or "lite"
+            parent_mods: List of parent mod dicts (optional)
         
         Returns:
             Tuple of (pack_path, content_hash) if successful, None if failed.
@@ -41,7 +44,7 @@ class PackBuilder:
         pack_path = self.output_dir / f"{self.pack_name}_{minecraft_version}_{edition}.mrpack"
         
         try:
-            index = self._build_index(mods, minecraft_version, edition)
+            index = self._build_index(mods, minecraft_version, edition, parent_mods)
         except Exception as e:
             print(f"  Failed to build index: {e}")
             return None
@@ -57,8 +60,8 @@ class PackBuilder:
                 # Note: In full implementation, we'd download and include jar files here
                 # For Phase 4, we just validate the structure
         
-            # Compute content hash
-            content_hash = self._compute_content_hash(mods)
+            # Compute content hash based on the actual files in the index
+            content_hash = self._compute_content_hash(index)
             return str(pack_path), content_hash
         except Exception as e:
             print(f"  Failed to create pack: {e}")
@@ -68,10 +71,17 @@ class PackBuilder:
         self,
         mods: List[ModResolution],
         minecraft_version: str,
-        pack_name: str
+        pack_name: str,
+        parent_mods: Optional[List[Dict[str, Any]]] = None
     ) -> Dict[str, Optional[tuple[str, str]]]:
         """
         Build both full and lite editions.
+        
+        Args:
+            mods: List of mod resolution results from the resolver
+            minecraft_version: The Minecraft version (e.g., "26.2")
+            pack_name: Name of the pack
+            parent_mods: List of parent mod dicts (optional)
         
         Returns:
             Dict mapping edition name to (pack_path, content_hash) or None.
@@ -80,7 +90,7 @@ class PackBuilder:
         
         for edition in ["full", "lite"]:
             print(f"  Building {edition} edition...")
-            result = self.build(mods, minecraft_version, edition)
+            result = self.build(mods, minecraft_version, edition, parent_mods)
             results[edition] = result
             if result:
                 print(f"    ✓ Built: {result[0]}")
@@ -94,18 +104,37 @@ class PackBuilder:
         self,
         mods: List[ModResolution],
         minecraft_version: str,
-        edition: str
+        edition: str,
+        parent_mods: Optional[List[Dict[str, Any]]] = None
     ) -> Dict:
         """Build the pack index."""
-        # Build files list
-        files = []
+        # Combine resolved mods with parent mods
+        all_files = []
+        
+        # Add resolved mods first
         for mod in mods:
-            files.append({
+            all_files.append({
                 "name": mod.file_name,
                 "type": "file",
                 "method": 1,
-                "url": mod.file_url
+                "url": mod.file_url,
+                "project_id": mod.mod_id
             })
+        
+        # Add parent mods that weren't resolved (they might be required for the pack)
+        if parent_mods:
+            for parent_mod in parent_mods:
+                parent_id = parent_mod.get("project_id", parent_mod.get("id", ""))
+                # Check if this parent mod is already included
+                already_included = any(f.get("project_id") == parent_id for f in all_files)
+                if not already_included:
+                    all_files.append({
+                        "name": parent_mod.get("file_name", "mod.jar"),
+                        "type": "file",
+                        "method": 1,
+                        "url": parent_mod.get("file_url", ""),
+                        "project_id": parent_id
+                    })
         
         # Determine project_id
         project_id = self.project_id or "fabric"
@@ -115,15 +144,18 @@ class PackBuilder:
             "game_versions": [minecraft_version],
             "minecraft_version": minecraft_version,
             "format_version": 1,
-            "files": files
+            "files": all_files
         }
     
-    def _compute_content_hash(self, mods: List[ModResolution]) -> str:
-        """Compute a deterministic content hash."""
+    def _compute_content_hash(self, index: Dict) -> str:
+        """Compute a deterministic content hash from the pack index."""
         entries = []
         
-        for mod in mods:
-            entry = f"{mod.file_name}:{mod.sha512}"
+        for file_entry in index.get("files", []):
+            file_name = file_entry.get("name", "")
+            # Use hash from file entry if available, otherwise use filename as placeholder
+            sha512 = file_entry.get("hash", file_entry.get("url", ""))
+            entry = f"{file_name}:{sha512}"
             entries.append(entry)
         
         content = "\n".join(sorted(entries))
@@ -153,28 +185,48 @@ def build_pack(
     minecraft_version: str,
     edition: str,
     pack_name: str = "IceCreamSundae",
-    project_id: str = "ice-cream-sundae"
+    project_id: str = "ice-cream-sundae",
+    parent_mods: Optional[List[Dict[str, Any]]] = None
 ) -> Optional[tuple[str, str]]:
     """
     Build a pack from mod resolution results.
     
     Convenience function for building single editions.
+    
+    Args:
+        mods: List of mod resolution results from the resolver
+        minecraft_version: The Minecraft version
+        edition: "full" or "lite"
+        pack_name: Name of the pack
+        project_id: Modrinth project ID
+        parent_mods: List of parent mod dicts (optional)
+    
+    Returns:
+        Tuple of (pack_path, content_hash) or None.
     """
     builder = PackBuilder(pack_name, project_id)
-    return builder.build(mods, minecraft_version, edition)
+    return builder.build(mods, minecraft_version, edition, parent_mods)
 
 
 def build_packs(
     mods: List[ModResolution],
     minecraft_version: str,
     pack_name: str = "IceCreamSundae",
-    project_id: str = "ice-cream-sundae"
+    project_id: str = "ice-cream-sundae",
+    parent_mods: Optional[List[Dict[str, Any]]] = None
 ) -> Dict[str, Optional[tuple[str, str]]]:
     """
     Build both full and lite editions from mod resolution results.
+    
+    Args:
+        mods: List of mod resolution results from the resolver
+        minecraft_version: The Minecraft version
+        pack_name: Name of the pack
+        project_id: Modrinth project ID
+        parent_mods: List of parent mod dicts (optional)
     
     Returns:
         Dict mapping edition name to (pack_path, content_hash) or None.
     """
     builder = PackBuilder(pack_name, project_id)
-    return builder.build_both_editions(mods, minecraft_version, pack_name)
+    return builder.build_both_editions(mods, minecraft_version, pack_name, parent_mods)

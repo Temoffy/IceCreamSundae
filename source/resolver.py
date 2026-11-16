@@ -3,11 +3,16 @@ Mod resolver for packtool.
 Resolves mod list, handles fallbacks, companions, and computes completeness.
 """
 
+import os
+import logging
 from typing import List, Dict, Set, Optional, Any
 from pydantic import BaseModel, Field
 from datetime import datetime
 
 from source.models import ModConfig, ModFile, McVersion
+from source.modrinth import ModrinthAPI
+
+logger = logging.getLogger('packtool')
 
 
 class ModResolution(BaseModel):
@@ -52,13 +57,25 @@ class ModResolver:
         self,
         mods: List[Dict[str, Any]],
         parent_project_id: str,
-        manifest_settings: Dict[str, Any]
+        manifest_settings: Dict[str, Any],
+        modrinth_token: Optional[str] = None,
+        dry_run: bool = False
     ):
         self.mods = mods
         self.parent_project_id = parent_project_id
         self.manifest_settings = manifest_settings
         self.mod_map: Dict[str, Dict[str, Any]] = {}
         self._build_mod_map()
+        self.dry_run = dry_run
+        
+        # Initialize Modrinth client
+        token = modrinth_token or os.environ.get('MODRINTH_TOKEN')
+        if token:
+            self.modrinth = ModrinthAPI(token)
+            logger.info("Modrinth API client initialized")
+        else:
+            self.modrinth = None
+            logger.warning("No Modrinth token available - builds will not be queried from Modrinth")
     
     def _build_mod_map(self):
         """Build a map of mod IDs to their configs."""
@@ -71,7 +88,7 @@ class ModResolver:
         self,
         minecraft_version: str,
         edition: str,
-        parent_versions: List[Dict[str, Any]]
+        parent_versions: Optional[List[Dict[str, Any]]] = None
     ) -> ResolutionResult:
         """
         Resolve the mod list for a Minecraft version and edition.
@@ -80,15 +97,18 @@ class ModResolver:
             minecraft_version: The Minecraft version string (e.g., "26.2")
             edition: "full" or "lite"
             parent_versions: List of parent mod dicts with project_id, version_id, etc.
+                If None, will be fetched from Modrinth if available.
         
         Returns:
             ResolutionResult with all mod details
         """
         wanted_mods = self._get_wanted_mods(minecraft_version)
-        parent_mod_ids = {m.get("project_id", m.get("id", "")) for m in parent_versions}
         
-        # Filter wanted mods by parent availability
-        wanted_ids = [mod_id for mod_id in wanted_mods if mod_id in parent_mod_ids]
+        # Get or create parent mod IDs
+        if parent_versions is None:
+            parent_versions = self._get_parent_versions(minecraft_version)
+        
+        parent_mod_ids = {m.get("project_id", m.get("id", "")) for m in parent_versions}
         
         # Resolve each mod
         resolved = []
@@ -97,7 +117,7 @@ class ModResolver:
         companions_added = []
         dependencies_added = []
         
-        for mod_id in wanted_ids:
+        for mod_id in wanted_mods:
             result = self._resolve_single_mod(mod_id, minecraft_version, edition, parent_versions)
             if result:
                 resolved.append(result)
@@ -136,6 +156,52 @@ class ModResolver:
             },
             resolved_at=datetime.now().isoformat()
         )
+    
+    def _get_parent_versions(self, minecraft_version: str) -> List[Dict[str, Any]]:
+        """Get parent versions from Modrinth."""
+        if not self.modrinth:
+            logger.warning("No Modrinth client - cannot fetch parent versions")
+            return []
+        
+        try:
+            parent_project = self.modrinth.get_project(self.parent_project_id)
+            if not parent_project:
+                logger.warning(f"Parent project {self.parent_project_id} not found")
+                return []
+            
+            # Get parent versions for this Minecraft version
+            versions = self.modrinth.get_versions(
+                project_id=parent_project.id,
+                loader='fabric',
+                game_version=minecraft_version,
+                channel='release',
+                order='desc'
+            )
+            
+            parent_versions = []
+            for v in versions:
+                if v.files:
+                    file = v.files[0]
+                    parent_versions.append({
+                        'project_id': parent_project.id,
+                        'version_id': v.id,
+                        'version_number': v.version_number,
+                        'version_type': v.version_type,
+                        'file_name': file.get('name', ''),
+                        'file_url': file.get('url', ''),
+                        'sha1': file.get('hash', ''),
+                        'sha512': file.get('hash', ''),
+                        'size': file.get('size', 0),
+                        'client': True,
+                        'server': True
+                    })
+            
+            if parent_versions:
+                logger.info(f"Found {len(parent_versions)} parent version(s) for {minecraft_version}")
+            return parent_versions
+        except Exception as e:
+            logger.error(f"Error fetching parent versions: {e}")
+            return []
     
     def _get_wanted_mods(self, minecraft_version: str) -> List[str]:
         """Get the list of wanted mod IDs for a Minecraft version."""
@@ -182,7 +248,7 @@ class ModResolver:
             if parent_id == mod_id:
                 return self._create_resolution_from_parent(parent_mod, mod_id)
         
-        # Try to get version from manifest
+        # Try to get version from manifest (query Modrinth)
         for mod in self.mods:
             if mod.get("id") != mod_id:
                 continue
@@ -199,16 +265,77 @@ class ModResolver:
             # Try fallbacks
             fallbacks = mod.get("fallback", [])
             for fallback_mod in fallbacks:
+                fallback_id = fallback_mod.get("id", "")
                 fallback_build = self._get_build_for_mod(fallback_mod, minecraft_version)
                 if fallback_build:
-                    return self._create_resolution_from_build(fallback_build, mod_id, fallback_mod, fallback_used=True)
+                    return self._create_resolution_from_build(fallback_build, mod_id, mod, fallback_used=True, fallback_id=fallback_id)
         
         return None
     
     def _get_build_for_mod(self, mod: Dict[str, Any], minecraft_version: str) -> Optional[Dict[str, Any]]:
-        """Get the build for a mod."""
-        # Placeholder - in real implementation, this would query Modrinth
-        # For now, return None to indicate missing build
+        """Get the build for a mod from Modrinth."""
+        if not self.modrinth:
+            logger.warning(f"No Modrinth client - cannot fetch build for {mod.get('id', 'unknown')}")
+            return None
+        
+        mod_id = mod.get('id', '')
+        if not mod_id:
+            return None
+        
+        try:
+            # Get the newest release build for this mod
+            channel = self.manifest_settings.get('channel', 'release')
+            build = self.modrinth.get_newest_version(
+                slug=mod_id,
+                game_version=minecraft_version,
+                loader='fabric',
+                channel=channel
+            )
+            
+            if build:
+                logger.info(f"Found build for {mod_id}: {build.version_number} ({build.version_type})")
+                return {
+                    'version_id': build.id,
+                    'version_number': build.version_number,
+                    'version_type': build.version_type,
+                    'file_name': build.files[0]['name'] if build.files else 'mod.jar',
+                    'file_url': build.files[0]['url'] if build.files else '',
+                    'sha1': build.files[0].get('hash', '') if build.files else '',
+                    'sha512': build.files[0].get('hash', '') if build.files else '',
+                    'size': build.files[0].get('size', 0) if build.files else 0,
+                    'client': True,
+                    'server': True
+                }
+            
+            logger.info(f"No release build found for {mod_id} on {minecraft_version}")
+            
+            # Try beta/alpha if no release
+            if channel == 'release':
+                for alt_channel in ['beta', 'alpha']:
+                    alt_build = self.modrinth.get_newest_version(
+                        slug=mod_id,
+                        game_version=minecraft_version,
+                        loader='fabric',
+                        channel=alt_channel
+                    )
+                    if alt_build:
+                        logger.info(f"Found {alt_channel} build for {mod_id}: {alt_build.version_number}")
+                        return {
+                            'version_id': alt_build.id,
+                            'version_number': alt_build.version_number,
+                            'version_type': alt_build.version_type,
+                            'file_name': alt_build.files[0]['name'] if alt_build.files else 'mod.jar',
+                            'file_url': alt_build.files[0]['url'] if alt_build.files else '',
+                            'sha1': alt_build.files[0].get('hash', '') if alt_build.files else '',
+                            'sha512': alt_build.files[0].get('hash', '') if alt_build.files else '',
+                            'size': alt_build.files[0].get('size', 0) if alt_build.files else 0,
+                            'client': True,
+                            'server': True,
+                            'fallback': True  # Mark as fallback
+                        }
+        except Exception as e:
+            logger.error(f"Error fetching build for {mod_id}: {e}")
+        
         return None
     
     def _create_resolution_from_parent(
