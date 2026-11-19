@@ -314,7 +314,7 @@ def run_status(args, state_mgr):
 
 def run_report(args, state_mgr):
     """Generate a mod resolution report (Phase 3)."""
-    log_section("MOD RESOLUTION REPORT")
+    log_section("MOD RESOLUTION REPORT - Phase 3")
     
     # Load manifest
     import yaml
@@ -364,6 +364,9 @@ def run_report(args, state_mgr):
     # Generate report for each active version
     results = []
     for mc_version in active_versions:
+        print(f"\n{'='*60}")
+        print(f" Minecraft Version: {mc_version}")
+        print(f"{'='*60}")
         print(f"\nResolving mods for {mc_version}...")
         
         # Resolve mods (will query Modrinth if token available)
@@ -373,11 +376,30 @@ def run_report(args, state_mgr):
         # Show which mods are missing
         print(f"  Wanted: {len(result.mods)} resolved, {len(result.missing_mods)} missing")
         print(f"  Completeness: {result.completeness:.0f}%")
+        
+        if result.missing_mods:
+            print(f"  MISSING MODS:")
+            for mod_id in result.missing_mods:
+                print(f"    - {mod_id}")
+        
+        if result.fallbacks_used:
+            print(f"  FALLBACKS USED:")
+            for mod_id in result.fallbacks_used:
+                print(f"    - {mod_id}")
     
     # Print summary
-    print("\n" + ReportFormatter.format_summary(results))
+    print("\n" + "="*60)
+    print("                  MOD RESOLUTION SUMMARY")
+    print("="*60)
+    
+    for result in results:
+        print(f"\n{result.minecraft_version} (full): {result.completeness:.0f}%")
+        if result.missing_mods:
+            print(f"  Missing: {', '.join(result.missing_mods)}")
+        if result.completeness < 50:
+            print(f"  WARNING: Below alpha threshold!")
     
     # Print detailed report
-    print(ReportFormatter.format_report(results))
+    print("\n" + ReportFormatter.format_report(results))
     
     return 0

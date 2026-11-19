@@ -6,7 +6,7 @@ import tempfile
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
-from source.builder import PackBuilder, build_pack, build_packs
+from source.builder import PackBuilder, build_pack, build_packs, ModDependencyChecker
 from source.resolver import ModResolution
 
 
@@ -194,3 +194,100 @@ def test_builder_convenience_function(edition: str):
             result = build_pack(mods, "1.21.10", edition, pack_name="TestPack")
             
             assert result is not None
+
+
+def test_dependency_checker_empty():
+    """Test dependency checker with no mods."""
+    errors = ModDependencyChecker.validate_mod_dependencies([], "1.21.10", "fabric")
+    assert errors == []
+
+
+def test_dependency_checker_valid_mods():
+    """Test dependency checker with valid mods."""
+    mod1 = ModResolution(
+        mod_id="testmod",
+        mod_name="Test Mod",
+        version_id="build-123",
+        version_number="1.0.0",
+        version_type="release",
+        file_name="testmod-1.0.0.jar",
+        file_url="https://example.com/testmod.jar",
+        sha1="abc123",
+        sha512="def456",
+        size=1000000,
+        source="manifest"
+    )
+    
+    mod2 = ModResolution(
+        mod_id="anothermod",
+        mod_name="Another Mod",
+        version_id="build-456",
+        version_number="2.0.0",
+        version_type="release",
+        file_name="anothermod-2.0.0.jar",
+        file_url="https://example.com/anothermod.jar",
+        sha1="xyz789",
+        sha512="uvw012",
+        size=2000000,
+        source="manifest"
+    )
+    
+    mods = [mod1, mod2]
+    errors = ModDependencyChecker.validate_mod_dependencies(mods, "1.21.10", "fabric")
+    assert errors == []
+
+
+def test_dependency_checker_missing_fields():
+    """Test dependency checker catches missing fields."""
+    mod = ModResolution(
+        mod_id="testmod",
+        mod_name="Test Mod",
+        version_id="build-123",
+        version_number="1.0.0",
+        version_type="release",
+        file_name="testmod-1.0.0.jar",
+        file_url="https://example.com/testmod.jar",
+        sha1="abc123",
+        sha512="def456",
+        size=0,  # Invalid - should be > 0
+        source="manifest"
+    )
+    
+    mods = [mod]
+    errors = ModDependencyChecker.validate_mod_dependencies(mods, "1.21.10", "fabric")
+    assert any("Invalid size" in e for e in errors)
+
+
+def test_dependency_checker_duplicates():
+    """Test dependency checker catches duplicate mod IDs."""
+    mod1 = ModResolution(
+        mod_id="testmod",
+        mod_name="Test Mod",
+        version_id="build-123",
+        version_number="1.0.0",
+        version_type="release",
+        file_name="testmod-1.0.0.jar",
+        file_url="https://example.com/testmod.jar",
+        sha1="abc123",
+        sha512="def456",
+        size=1000000,
+        source="manifest"
+    )
+    
+    mod2 = ModResolution(
+        mod_id="testmod",  # Duplicate
+        mod_name="Test Mod",
+        version_id="build-456",
+        version_number="2.0.0",
+        version_type="release",
+        file_name="testmod-2.0.0.jar",
+        file_url="https://example.com/testmod.jar",
+        sha1="xyz789",
+        sha512="uvw012",
+        size=2000000,
+        source="manifest"
+    )
+    
+    mods = [mod1, mod2]
+    errors = ModDependencyChecker.validate_mod_dependencies(mods, "1.21.10", "fabric")
+    assert any("Duplicate mod IDs" in e for e in errors)

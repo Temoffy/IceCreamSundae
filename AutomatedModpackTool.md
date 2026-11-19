@@ -357,7 +357,7 @@ Section 7, Queue and publish.
 
 **Timers.** `packtool-check.timer` (weekly, `Persistent=true`), `packtool-publish.timer` (daily), `packtool-alert@.service` through `OnFailure=`, an optional heartbeat ping so that Telos knows everything is operational, and `loginctl enable-linger`. `Persistent=true` runs a missed job at the next boot.
 
-**Secrets** live in `~/.config/packtool/env` (mode 0600): `MODRINTH_TOKEN` (scope: create versions), `GITHUB_TOKEN`, `NTFY_TOPIC`. Telos creates the file. The tool ships `.env.example` with names only.
+**Secrets** live in `~/env` (mode 0600): `MODRINTH_TOKEN` (scope: create versions), `GITHUB_TOKEN`, `NTFY_TOPIC`. Telos creates the file. The tool ships `.env.example` with names only.
 
 **Tools.**
 

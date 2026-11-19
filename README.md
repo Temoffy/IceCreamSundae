@@ -118,46 +118,33 @@ python -m pytest tests/ -v
 # Run with coverage
 python -m pytest --cov=source/ -v
 ```
-
-## License
-
-See LICENSE.md
-
 ## Project Phases
 
-This project follows the phases defined in [AutomatedModpackTool.md](AutomatedModpackTool.md):
+This project follows the phases defined in [AutomatedModpackTool.md](AutomatedModpackTool.md). Currently completed:
 
-- **P0 (Completed)**: Spikes S1-S7 for boot testing, parent handling, and pack building
-- **P1 (Completed)**: Boot harness on hand-made test pack
-- **P2 (Completed)**: Skeleton implementation
-  - Core modules: `pyproject`, `models`, `mcversion`, `state`, `runlog`, `lock`, `cli`
-  - Seed `mods.yaml` with basic mod configuration
-- **P3 (Completed)**: Modrinth API and resolver as read-only report
-  - `modrinth.py`: Query Modrinth for mod builds
-  - `resolver.py`: Resolve mods with fallbacks, companions, completeness
-  - `--report` command: Generate human-readable reports
-- **P4 (Completed)**: Builder and static checks for both editions
-  - `builder.py`: Build both full and lite editions
-  - `checks.py`: Static validation of pack index and structure
-  - `--build` command: Build and validate both editions
-- **P5-P11**: Remaining phases for parent handling, tests, config, queue, publish, etc.
+- **P0**: Spikes S1-S7 for boot testing, parent handling, and pack building ✅
+- **P1**: Boot harness on hand-made test pack ✅
+- **P2**: Skeleton implementation ✅
+- **P3**: Modrinth API and resolver as read-only report ✅
+- **P4**: Builder and static checks for both editions ✅
+- **P5-P11**: Remaining phases for parent handling, tests, config, queue, publish, etc. ⏳
 
 ## Source Modules
 
-| Module | Status | Description |
-|--------|--------|-------------|
-| `cli.py` | ✅ | Command-line interface |
-| `models.py` | ✅ | Pydantic data models |
-| `mcversion.py` | ✅ | Mojang version manifest client |
-| `modrinth.py` | ✅ | Modrinth API client |
-| `resolver.py` | ✅ | Mod list resolver |
-| `builder.py` | ✅ | Pack builder for both editions (P4) |
-| `checks.py` | ✅ | Static checks and validation (P4) |
-| `state.py` | ✅ | State management |
-| `lock.py` | ✅ | Lock file management |
-| `runlog.py` | ✅ | Run report management |
-| `configs.py` | ✅ | Config layer management |
-| `launcher.py` | ✅ | Game launcher |
-| `installer.py` | ✅ | Pack installer |
+| Module | Status | Phase | Description |
+|--------|----------|-------|-------------|
+| `cli.py` | ✅ | - | Command-line interface |
+| `models.py` | ✅ | P2 | Pydantic data models |
+| `mcversion.py` | ✅ | P2 | Mojang version manifest client |
+| `modrinth.py` | ✅ | P3 | Modrinth API client |
+| `resolver.py` | ✅ | P3 | Mod list resolver with completeness |
+| `builder.py` | ✅ | P4 | Pack builder for both editions |
+| `checks.py` | ✅ | P4 | Static checks and validation |
+| `state.py` | ✅ | P2 | State management |
+| `lock.py` | ✅ | P2 | Lock file management |
+| `runlog.py` | ✅ | P2 | Run report management |
+| `configs.py` | ⏳ | P7 | Config layer management |
+| `launcher.py` | ⏳ | P6 | Game launcher |
+| `installer.py` | ⏳ | P4 | Pack installer |
 
 ## Directory Structure

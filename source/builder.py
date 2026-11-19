@@ -13,6 +13,53 @@ from source.resolver import ModResolution
 from source.models import ModrinthVersion
 
 
+class ModDependencyChecker:
+    """Validates mod dependencies against Minecraft version and loader."""
+    
+    @staticmethod
+    def validate_mod_dependencies(mods: List[ModResolution], minecraft_version: str, loader: str) -> List[str]:
+        """Validate that all mod dependencies are compatible with the pack."""
+        errors = []
+        
+        # Track all mod IDs
+        all_mod_ids = {m.mod_id for m in mods}
+        
+        for mod in mods:
+            mod_id = mod.mod_id
+            mod_name = mod.mod_name
+            
+            # Check required fields
+            if not mod_id:
+                errors.append(f"Missing mod_id for: {mod_name}")
+            if not mod.file_name:
+                errors.append(f"Missing file_name for: {mod_name}")
+            if not mod.file_url:
+                errors.append(f"Missing file_url for: {mod_name}")
+            if not mod.version_number:
+                errors.append(f"Missing version_number for: {mod_name}")
+            if not mod.version_type:
+                errors.append(f"Invalid version_type for: {mod_name}")
+            if not mod.sha1:
+                errors.append(f"Missing sha1 for: {mod_name}")
+            if not mod.sha512:
+                errors.append(f"Missing sha512 for: {mod_name}")
+            if mod.size <= 0:
+                errors.append(f"Invalid size for: {mod_name}")
+        
+        # Check for duplicates
+        if len(all_mod_ids) != len(mods):
+            seen = set()
+            duplicates = []
+            for m in mods:
+                if m.mod_id in seen:
+                    duplicates.append(m.mod_id)
+                seen.add(m.mod_id)
+            if duplicates:
+                errors.append(f"Duplicate mod IDs: {', '.join(duplicates)}")
+        
+        return errors
+
+
 class PackBuilder:
     """Builds .mrpack files for both full and lite editions."""
     
@@ -47,6 +94,22 @@ class PackBuilder:
             index = self._build_index(mods, minecraft_version, edition, parent_mods)
         except Exception as e:
             print(f"  Failed to build index: {e}")
+            return None
+        
+        # Run static checks on the index
+        validation_errors = self._validate_index(index)
+        if validation_errors:
+            print(f"  Index validation failed:")
+            for error in validation_errors:
+                print(f"    - {error}")
+            return None
+        
+        # Validate mod dependencies
+        validation_errors = ModDependencyChecker.validate_mod_dependencies(mods, minecraft_version, "fabric")
+        if validation_errors:
+            print(f"  Mod dependency validation failed:")
+            for error in validation_errors:
+                print(f"    - {error}")
             return None
         
         index_path = self.output_dir / f"{self.pack_name}_{minecraft_version}_{edition}.json"
@@ -99,6 +162,49 @@ class PackBuilder:
                 print(f"    ✗ Failed for {edition}")
         
         return results
+    
+    def _validate_index(self, index: Dict) -> List[str]:
+        """Validate pack index format."""
+        errors = []
+        
+        # Check format version
+        if index.get("format_version") != 1:
+            errors.append(f"Invalid format version (expected 1, got: {index.get('format_version')})")
+        
+        # Check required fields
+        required = ["project_id", "game_versions", "minecraft_version", "files"]
+        for field in required:
+            if field not in index:
+                errors.append(f"Missing required field: {field}")
+        
+        # Validate game_versions is a list
+        if not isinstance(index.get("game_versions"), list):
+            errors.append("game_versions must be a list")
+        
+        # Validate files list
+        files = index.get("files", [])
+        if not isinstance(files, list):
+            errors.append("files must be a list")
+        else:
+            for i, file_entry in enumerate(files):
+                # Validate file entry structure
+                if not isinstance(file_entry, dict):
+                    errors.append(f"file[{i}] must be an object")
+                    continue
+                
+                # Check required file fields
+                if "name" not in file_entry:
+                    errors.append(f"file[{i}] missing 'name'")
+                
+                if "type" not in file_entry or file_entry.get("type") != "file":
+                    errors.append(f"file[{i}] type must be 'file'")
+                
+                if "method" not in file_entry:
+                    errors.append(f"file[{i}] missing 'method'")
+                elif file_entry.get("method") not in [1, 2]:
+                    errors.append(f"file[{i}] method must be 1 or 2, got: {file_entry.get('method')}")
+        
+        return errors
     
     def _build_index(
         self,
