@@ -22,6 +22,18 @@ logging.basicConfig(
 )
 logger = logging.getLogger('packtool')
 
+# Load environment variables from .env file
+from dotenv import load_dotenv
+from dotenv import dotenv_values
+
+# Try to load .env file from project root
+env_file = project_root / ".env"
+if env_file.exists():
+    load_dotenv(env_file, override=False)
+    logger.info(f"Loaded environment variables from {env_file}")
+else:
+    logger.warning("No .env file found. Check that MODRINTH_TOKEN is set.")
+
 
 from source.state import StateManager as StateMgr
 
