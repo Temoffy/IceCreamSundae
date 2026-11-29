@@ -97,40 +97,58 @@ class UploadState(BaseModel):
     last_content_hash: Optional[str] = None
 
 
+class ModrinthDependency(BaseModel):
+    """A dependency entry on a Modrinth version."""
+    version_id: Optional[str] = None
+    project_id: Optional[str] = None
+    file_name: Optional[str] = None
+    dependency_type: str = "required"
+
+
+class ModrinthFile(BaseModel):
+    """A file on a Modrinth version."""
+    hashes: Dict[str, str] = Field(default_factory=dict)
+    url: str
+    filename: str
+    primary: bool = False
+    size: int = 0
+
+
 class ModrinthVersion(BaseModel):
-    """A Modrinth version."""
+    """A Modrinth version (shape of GET /project/{id}/version items)."""
     id: str
-    name: str
-    slug: str
+    project_id: str
+    name: str = ""
     version_number: str
     version_type: str
-    description: str = ""
-    changelog: str = ""
+    status: str = "listed"
+    date_published: str = ""
     loaders: List[str] = Field(default_factory=list)
     game_versions: List[str] = Field(default_factory=list)
-    authors: List[str] = Field(default_factory=list)
-    dependencies: List[str] = Field(default_factory=list)
-    files: List[Dict[str, Any]] = Field(default_factory=list)
-    project_id: str = ""
-    draft: bool = False
+    dependencies: List[ModrinthDependency] = Field(default_factory=list)
+    files: List[ModrinthFile] = Field(default_factory=list)
+
+    @property
+    def primary_file(self) -> Optional[ModrinthFile]:
+        for f in self.files:
+            if f.primary:
+                return f
+        return self.files[0] if self.files else None
 
 
 class ModrinthProject(BaseModel):
-    """A Modrinth project."""
+    """A Modrinth project (shape of GET /project/{id|slug})."""
     id: str
     slug: str
-    name: str
+    title: str
     description: str = ""
-    project_type: str = "modpack"
-    authors: List[str] = Field(default_factory=list)
-    dependencies: List[str] = Field(default_factory=list)
-    folders: List[Dict[str, Any]] = Field(default_factory=list)
-    featured_image: Optional[str] = None
-    downloads: int = 0
-    users: int = 0
-    versions: List[Dict[str, Any]] = Field(default_factory=list)
-    updated_at: Optional[str] = None
-    created_at: Optional[str] = None
+    project_type: str = "mod"
+    client_side: str = ""
+    server_side: str = ""
+    versions: List[str] = Field(default_factory=list)
+    game_versions: List[str] = Field(default_factory=list)
+    loaders: List[str] = Field(default_factory=list)
+    updated: Optional[str] = None
 
 
 class BuildItem(BaseModel):

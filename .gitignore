@@ -6,6 +6,7 @@ build/
 *.pyc
 __pycache__/
 .venv/
+packtool.egg-info/
 
 # Generated files
 *.mrpack

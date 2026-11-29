@@ -26,3 +26,7 @@ Take the first option that fully works:
 - A shortcut with a known limit gets a code comment in this form: `shortcut: <the limit>, <when to upgrade>`.
 
 Never cut: validation at trust boundaries, error handling that prevents data loss, security, accessibility, the calibration real hardware needs, anything the user asked for.
+
+## Future
+
+If you encounter any problems that may effect future steps or other agents, leave a note detailing the problem and the solution or what you've tried so far. Everything we do is for those that come after.

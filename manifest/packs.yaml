@@ -18,10 +18,10 @@ settings:
 packs:
   full:
     name: IceCreamSundae
-    modrinth_project_id: TODO
+    modrinth_project_id: 9jIRcx30
     icon: assets/full.png
   lite:
     name: IceCreamMondae
     name_template: "{name} {mc}"
-    modrinth_project_id: TODO
+    modrinth_project_id: Dl1zzMv5
     icon: assets/lite.png
