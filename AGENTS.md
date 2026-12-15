@@ -30,3 +30,7 @@ Never cut: validation at trust boundaries, error handling that prevents data los
 ## Future
 
 If you encounter any problems that may effect future steps or other agents, leave a note detailing the problem and the solution or what you've tried so far. Everything we do is for those that come after.
+
+## My Notes:
+- Project details are in AutomatedModpackTool.md
+- github token is in .env, I need it to push.
