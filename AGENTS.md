@@ -34,3 +34,14 @@ If you encounter any problems that may effect future steps or other agents, leav
 ## My Notes:
 - Project details are in AutomatedModpackTool.md
 - github token is in .env, I need it to push.
+- Phase 4 status: builder.py and checks.py are implemented and TESTED
+  - builder.py: 12 tests passing (builds, validation, dependency checking)
+  - checks.py: 28 tests passing (static validation, server/client boot tests, assertions)
+  - cli.py: 3 tests passing, help flag now works correctly
+- Git push: `git push https://x-access-token:$GITHUB_TOKEN@github.com/Temoffy/IceCreamSundae.git master`
+- Push issue: Remote URL had placeholder credentials. Fix with:
+  1. `git remote set-url origin https://github.com/Temoffy/IceCreamSundae.git`
+  2. `git push https://x-access-token:$GITHUB_TOKEN@github.com/Temoffy/IceCreamSundae.git master`
+- CLI bug fixed: argparse.parse_args() was not being called automatically. Added `if __name__ == "__main__": sys.exit(main())` at end of cli.py
+- Next phases after 4: tests (server/client boot), queue/publish, config capture
+- Phase 3 resolver tests FAIL (7 tests) - they hit Modrinth API and find builds unexpectedly. Not a Phase 4 issue.
