@@ -193,8 +193,15 @@ class AssertionChecker:
             "condition": condition
         })
     
-    def check(self, key: str, expected: str, actual: str) -> bool:
-        """Check if actual matches expected."""
+    def check(self, key: str, expected: str, actual: str, condition: str = "equals") -> bool:
+        """Check if actual matches expected.
+        
+        Args:
+            key: The check identifier
+            expected: Expected value
+            actual: Actual value to check
+            condition: Type of check ('equals' or 'exists')
+        """
         if condition == "equals":
             return actual == expected
         elif condition == "exists":
@@ -212,7 +219,7 @@ class AssertionChecker:
             
             actual = actual_values.get(key, "")
             
-            if not self.check(key, expected, actual):
+            if not self.check(key, expected, actual, condition):
                 failures.append({
                     "key": key,
                     "expected": expected,
@@ -245,7 +252,7 @@ class CheckSuite:
         errors = self.static.validate_index(index)
         results.append(("static_index", len(errors) == 0, errors[0] if errors else None))
         
-        errors = self.static.validate_mod_jars(mods)
+        errors = self.static.validate_mod_jars(mods, index.get("minecraft_version", ""))
         results.append(("static_mods", len(errors) == 0, errors[0] if errors else None))
         
         # Server boot check (if log provided)

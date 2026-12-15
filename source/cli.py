@@ -76,6 +76,11 @@ def main():
     parser = init_args()
     args = parser.parse_args()
     
+    # Print help if no arguments provided
+    if not any([args.init, args.check, args.discover, args.parent, args.resolve, args.build, args.test, args.queue, args.publish, args.capture, args.status, args.report]):
+        parser.print_help()
+        return 0
+    
     state_mgr = StateMgr(state_dir="state")
     state_mgr.state_dir.mkdir(parents=True, exist_ok=True)
     
@@ -103,8 +108,8 @@ def main():
         run_status(args, state_mgr)
     elif args.report:
         run_report(args, state_mgr)
-    else:
-        parser.print_help()
+    
+    return 0
     
     return 0
 
@@ -415,3 +420,7 @@ def run_report(args, state_mgr):
     print("\n" + ReportFormatter.format_report(results))
     
     return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
