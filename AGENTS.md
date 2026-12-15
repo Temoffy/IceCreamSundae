@@ -44,4 +44,4 @@ If you encounter any problems that may effect future steps or other agents, leav
   2. `git push https://x-access-token:$GITHUB_TOKEN@github.com/Temoffy/IceCreamSundae.git master`
 - CLI bug fixed: argparse.parse_args() was not being called automatically. Added `if __name__ == "__main__": sys.exit(main())` at end of cli.py
 - Next phases after 4: tests (server/client boot), queue/publish, config capture
-- Phase 3 resolver tests FAIL (7 tests) - they hit Modrinth API and find builds unexpectedly. Not a Phase 4 issue.
+- Phase 3 resolver tests FIXED: 6/6 tests passing (lite filtering, parent mods, channel support). Fixed by properly mocking Modrinth API with primary_file attributes.
