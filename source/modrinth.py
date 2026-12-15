@@ -58,11 +58,13 @@ class ModrinthClient:
     def get_versions(
         self,
         id_or_slug: str,
-        loader: str = "fabric",
+        loader: Optional[str] = "fabric",
         game_version: Optional[str] = None,
     ) -> List[ModrinthVersion]:
-        """Get listed versions for a project. Modrinth returns newest first."""
-        params = {"loaders": json.dumps([loader])}
+        """Get versions for a project. Modrinth returns newest first."""
+        params = {}
+        if loader:
+            params["loaders"] = json.dumps([loader])
         if game_version:
             params["game_versions"] = json.dumps([game_version])
         data = self._request("GET", f"/project/{id_or_slug}/version", params)
@@ -84,6 +86,28 @@ class ModrinthAPI:
             self._project_cache[slug] = self.client.get_project(slug)
         return self._project_cache[slug]
 
+    @staticmethod
+    def loader_for(project: ModrinthProject, pack_loader: str) -> Optional[str]:
+        """Pick the Modrinth loader name to query for a project.
+
+        Returns the loader name, or None when the project can't work in the pack.
+        Each project type uses its own loader names:
+          mod, modpack -> the pack loader (fabric)
+          shader       -> iris (Fabulously Optimized ships Iris; optifine-only shaders don't work)
+          resourcepack -> minecraft
+          datapack     -> datapack
+        """
+        wanted = {
+            "mod": pack_loader,
+            "modpack": pack_loader,
+            "shader": "iris",
+            "resourcepack": "minecraft",
+            "datapack": "datapack",
+        }.get(project.project_type)
+        if wanted is None or wanted not in project.loaders:
+            return None
+        return wanted
+
     def get_versions(
         self,
         slug: str,
@@ -92,9 +116,16 @@ class ModrinthAPI:
         channel: str = "release",
     ) -> List[ModrinthVersion]:
         """Versions at or above `channel` (release > beta > alpha), newest first."""
-        key = (slug, loader, game_version)
+        project = self.get_project(slug)
+        if not project:
+            return []
+        loader_filter = self.loader_for(project, loader)
+        if loader_filter is None:
+            return []  # project can't run on this setup
+        use_loader = loader_filter or None
+        key = (slug, use_loader, game_version)
         if key not in self._version_cache:
-            self._version_cache[key] = self.client.get_versions(slug, loader, game_version)
+            self._version_cache[key] = self.client.get_versions(slug, use_loader, game_version)
         floor = CHANNEL_RANK.get(channel, 0)
         return [
             v for v in self._version_cache[key]

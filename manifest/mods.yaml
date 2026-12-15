@@ -1,23 +1,151 @@
-# Mod configuration
-# See manifest/mods.yaml in AutomatedModpackTool.md for format
+#id: Modrinth slug. Required.
+#name: display name.
+#lite: `false` removes the mod from the lite edition. Default true.
+#required: `true` holds the build when this mod has no build. Default false.
+#fallback: nested mod list of the same format, tried when this mod has no build for the Minecraft version. Fallback mods trigger their own companions, not the parent's companions.
+#companions: optional dependencies to add with this mod. The resolver adds required dependencies by itself.
+#exclude: `true` never ships the mod, even if the parent has it.
+#versions: Minecraft version expression, such as `>=1.21.5`. The entry applies only there. When the entry doesn't apply, its fallbacks don't either. To swap one mod for another across ranges, write two entries with `versions` and no fallback.
+#pin and reason: hold the mod at a pack version number. `pin` is a map from Minecraft version to mod version number.
 
-- id: fabric-api
+- id: w0TnApzs
+  name: Faithful 32x
+  companions:
+    - id: 32x-eating-animation
+      name: 32x Eating Animation
+    - id: faithful-32x-appleskin-addon
+      name: Faithful 32x AppleSkin Addon
+    - id: bushy-leaves-for-faithful-32x
+      name: Bushy Leaves for Faithful 32x
+  lite: false
   required: true
+- id: makeup-ultra-fast-shaders #complementary-reimagined
+  name: makeup ultra fast shaders #Complementary Reimagined
+  lite: false
+  required: true
+- id: distanthorizons
+  name: Distant Horizons
+  lite: false
+  required: true
+- id: xaeros-world-map
+  name: Xaeros World Map
+  companions:
+    - id: xaeros-minimap
+      name: Xaeros Minimap
+- id: elytra-trims
+  name: Elytra Trims
 - id: elytra-armor
   name: Armored Elytra
   fallback:
     - id: metalwings
       name: Metal Wings
 - id: simple-voice-chat
-  companions:
-    - id: talkingheads
-      name: Talking Heads
-      lite: false
-    - id: voicechat-soundboard
-      name: voicechat soundboard
-- id: faithful-32x
+  name: Simple Voice Chat
+- id: appleskin
+  name: AppleSkin
+- id: lighty
+  name: Lighty
+- id: shulkerboxtooltip
+  name: Shulker Box Tooltip
+- id: namepain
+  name: Name Pain
+- id: petowner
+  name: Pet Owner
+- id: map-tooltip
+  name: Map Tooltip
+  fallback:
+  - id: qelXppFz
+    name: Modern Map Tooltip
+- id: map-in-slot
+  name: Map In Slot
+- id: statuseffecttimer
+  name: Status Effect Timer
+- id: itemphysic-lite
+  name: ItemPhysic Lite
+- id: ambient-environment
+  name: Ambient Environment
+- id: handful
+  name: Handful
+- id: seamless-loading-screen
+  name: Seamless Loading Screen
+- id: better-third-person
+  name: Better Third Person
+  fallback:
+    - id: PdTZt0rA
+      name: Unbound Third Person
+- id: elytra-physics
+  name: Elytra Physics
+- id: dense-flowers
+  name: Dense Flowers
+- id: ismah
+  name: I See My Armored Hand
+- id: smooth-swapping
+  name: Smooth Swapping
+- id: eating-animation
+  name: Eating Animation
+- id: sound-physics-remastered
+  name: Sound Physics Remastered
   lite: false
-- id: iris
-  lite: false
-- id: capes
-  exclude: true
+- id: ambientsounds
+  name: AmbientSounds
+- id: presence-footsteps
+  name: Presence Footsteps
+- id: sound
+  name: Sounds
+- id: coolrain
+  name: Cool Rain
+- id: omega-mute
+  name: Omega Mute
+- id: screenshot-to-clipboard
+  name: Screenshot to Clipboard
+  fallback:
+    - id: screencopy
+      name: Screencopy
+- id: screenshot-compression
+  name: Screenshot Compression
+- id: screenshot-organisation
+  name: Screenshot Organization 
+- id: libr-getter
+  name: LibrGetter
+  fallback:
+    - id: librarian-trade-finder
+      name: Librarian Trade Finder
+- id: anti-item-break
+  name: Anti Item Break
+- id: windows-keyboard-fixes-fixes-sticky-keys
+  name: Windows Keyboard Fixes - Fixes sticky keys
+- id: continue-button
+  name: Continue Button
+- id: accurate-block-placement-reborn
+  name: Accurate Block Placement
+  required: true
+- id: clickthrough
+  name: Clickthrough
+  fallback:
+    - id: fJi8nm80
+      name: Clickthrough Plus
+- id: mouse-tweaks
+  name: Mouse Tweaks
+  required: true
+- id: clientsort
+  name: Client Sort
+  required: true
+- id: shuffle
+  name: Shuffle
+- id: sneaky-screens
+  name: Sneaky Screens
+- id: clientharvest
+  name: ClientHarvest
+- id: no-strip
+  name: No Strip
+- id: easiervillagertrading
+  name: EasierVillagerTrading
+  fallback:
+    - id: trading+
+      name: villager trading Plus
+- id: emoji-type
+  name: Emoji Type
+- id: chat-heads
+  name: Chat Heads
+- id: immersive-storms
+  name: Immersive Storms

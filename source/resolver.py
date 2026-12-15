@@ -28,6 +28,7 @@ class ModResolution(BaseModel):
     sha512: str
     size: int
     source: str
+    project_type: str = "mod"
     client: bool = True
     server: bool = True
     fallback_used: bool = False
@@ -290,6 +291,10 @@ class ModResolver:
                 )
                 entry = self._version_to_dict(build) if build else None
                 if entry:
+                    project = self.modrinth.get_project(mod_id)
+                    entry['project_type'] = project.project_type
+                    entry['client'] = project.client_side != 'unsupported'
+                    entry['server'] = project.server_side != 'unsupported'
                     logger.info(f"Found {ch} build for {mod_id}: {build.version_number}")
                     return entry
             logger.info(f"No build found for {mod_id} on {minecraft_version}")
@@ -341,6 +346,7 @@ class ModResolver:
             sha512=build.get("sha512", ""),
             size=build.get("size", 0),
             source="manifest",
+            project_type=build.get("project_type", "mod"),
             client=build.get("client", True),
             server=build.get("server", True)
         )
@@ -413,7 +419,7 @@ class ReportFormatter:
             source = mod.source
             if mod.fallback_used:
                 source += " (FALLBACK)"
-            lines.append(f"  {mod.mod_name:30} [{source:15}] {mod.version_number}")
+            lines.append(f"  {mod.mod_name:30} {mod.project_type:13} [{source:15}] {mod.version_number}")
         
         if result.fallbacks_used:
             lines.append(f"\nFALLBACKS USED ({len(result.fallbacks_used)}):")
