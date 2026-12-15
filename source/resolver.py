@@ -197,6 +197,7 @@ class ModResolver:
             'sha1': f.hashes.get('sha1', ''),
             'sha512': f.hashes.get('sha512', ''),
             'size': f.size,
+            'project_type': 'mod',
             'client': True,
             'server': True,
         }
